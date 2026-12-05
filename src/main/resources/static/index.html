@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vehicle Telemetry Monitoring Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+        }
+
+        h1 {
+            text-align: center;
+            color: #38bdf8;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #94a3b8;
+            margin-bottom: 30px;
+        }
+
+        h2 {
+            color: #38bdf8;
+            margin-top: 35px;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: #1e293b;
+            padding: 22px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+        }
+
+        .card h3 {
+            color: #cbd5e1;
+            font-size: 16px;
+        }
+
+        .card p {
+            color: #38bdf8;
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: 10px;
+        }
+
+        table {
+            width: 100%;
+            min-width: 900px;
+            border-collapse: collapse;
+            background: #1e293b;
+        }
+
+        th, td {
+            padding: 14px;
+            text-align: center;
+            border-bottom: 1px solid #334155;
+        }
+
+        th {
+            background: #0284c7;
+            color: white;
+        }
+
+        tr:hover {
+            background: #334155;
+        }
+
+        .status-normal {
+            color: #4ade80;
+            font-weight: bold;
+        }
+
+        .status-warning {
+            color: #facc15;
+            font-weight: bold;
+        }
+
+        .status-critical {
+            color: #f87171;
+            font-weight: bold;
+        }
+
+        #alerts {
+            background: #1e293b;
+            padding: 18px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+            min-height: 60px;
+        }
+
+        .alert {
+            color: #f87171;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .normal {
+            color: #4ade80;
+            font-weight: bold;
+        }
+
+        #connectionStatus {
+            text-align: right;
+            color: #4ade80;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        .error {
+            color: #f87171 !important;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+
+            h1 {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>Vehicle Telemetry Monitoring Dashboard</h1>
+
+<p class="subtitle">Real-Time Vehicle Monitoring System</p>
+
+<div class="dashboard">
+
+    <div class="card">
+        <h3>Total Vehicles</h3>
+        <p id="totalVehicles">0</p>
+    </div>
+
+    <div class="card">
+        <h3>Average Speed</h3>
+        <p id="averageSpeed">0</p>
+    </div>
+
+    <div class="card">
+        <h3>Average Fuel</h3>
+        <p id="averageFuel">0</p>
+    </div>
+
+    <div class="card">
+        <h3>Average Temperature</h3>
+        <p id="averageTemp">0</p>
+    </div>
+
+</div>
+
+<h2>Vehicle Details</h2>
+
+<div class="table-container">
+    <table>
+        <thead>
+        <tr>
+            <th>Vehicle Number</th>
+            <th>Speed</th>
+            <th>Fuel</th>
+            <th>Temperature</th>
+            <th>Latitude</th>
+            <th>Longitude</th>
+            <th>Status</th>
+        </tr>
+        </thead>
+
+        <tbody id="vehicleData">
+        </tbody>
+    </table>
+</div>
+
+<h2>Vehicle Alerts</h2>
+
+<div id="alerts">
+    Loading alerts...
+</div>
+
+<p id="connectionStatus">Connecting...</p>
+
+<script>
+
+    async function loadDashboard() {
+
+        const connectionStatus =
+            document.getElementById("connectionStatus");
+
+        try {
+
+            // Fetch latest vehicle records
+
+            const response =
+                await fetch("/api/dashboard/vehicles");
+
+            if (!response.ok) {
+                throw new Error("Vehicle API Error: " + response.status);
+            }
+
+            const vehicles = await response.json();
+
+            let totalSpeed = 0;
+            let totalFuel = 0;
+            let totalTemp = 0;
+
+            const table =
+                document.getElementById("vehicleData");
+
+            table.innerHTML = "";
+
+            // Calculate values and display vehicles
+
+            vehicles.forEach(vehicle => {
+
+                const speed = Number(vehicle.speed) || 0;
+                const fuel = Number(vehicle.fuel) || 0;
+                const temperature =
+                    Number(vehicle.engineTemperature) || 0;
+
+                totalSpeed += speed;
+                totalFuel += fuel;
+                totalTemp += temperature;
+
+                // Vehicle status calculation
+
+                let status = "NORMAL";
+                let statusClass = "status-normal";
+
+                if (speed > 100) {
+
+                    status = "CRITICAL";
+                    statusClass = "status-critical";
+
+                } else if (fuel < 20 || temperature > 100) {
+
+                    status = "WARNING";
+                    statusClass = "status-warning";
+
+                }
+
+                // Add vehicle row
+
+                const row = document.createElement("tr");
+
+                const values = [
+                    vehicle.vehicleNumber,
+                    speed.toFixed(2),
+                    fuel.toFixed(2),
+                    temperature.toFixed(2),
+                    vehicle.latitude,
+                    vehicle.longitude
+                ];
+
+                values.forEach(value => {
+
+                    const cell = document.createElement("td");
+                    cell.textContent = value ?? "";
+                    row.appendChild(cell);
+
+                });
+
+                const statusCell = document.createElement("td");
+                statusCell.textContent = status;
+                statusCell.className = statusClass;
+
+                row.appendChild(statusCell);
+                table.appendChild(row);
+
+            });
+
+            // Update dashboard statistics
+
+            document.getElementById("totalVehicles").innerText =
+                vehicles.length;
+
+            if (vehicles.length > 0) {
+
+                document.getElementById("averageSpeed").innerText =
+                    (totalSpeed / vehicles.length).toFixed(2);
+
+                document.getElementById("averageFuel").innerText =
+                    (totalFuel / vehicles.length).toFixed(2);
+
+                document.getElementById("averageTemp").innerText =
+                    (totalTemp / vehicles.length).toFixed(2);
+
+            } else {
+
+                document.getElementById("averageSpeed").innerText = "0";
+                document.getElementById("averageFuel").innerText = "0";
+                document.getElementById("averageTemp").innerText = "0";
+
+            }
+
+            // Fetch dashboard alerts
+
+            const alertResponse =
+                await fetch("/api/dashboard/alerts");
+
+            if (!alertResponse.ok) {
+                throw new Error("Alert API Error: " + alertResponse.status);
+            }
+
+            const alerts = await alertResponse.json();
+
+            const alertBox =
+                document.getElementById("alerts");
+
+            alertBox.innerHTML = "";
+
+            if (alerts.length > 0) {
+
+                alerts.forEach(alert => {
+
+                    const alertElement = document.createElement("p");
+                    alertElement.className = "alert";
+                    alertElement.textContent = alert;
+
+                    alertBox.appendChild(alertElement);
+
+                });
+
+            } else {
+
+                alertBox.innerHTML =
+                    '<p class="normal">No Active Alerts</p>';
+
+            }
+
+            connectionStatus.innerText =
+                "● Live Data Connected";
+
+            connectionStatus.className = "";
+
+        } catch (error) {
+
+            console.error("Dashboard Error:", error);
+
+            connectionStatus.innerText =
+                "● Connection Error: Check Backend and Database";
+
+            connectionStatus.className = "error";
+
+        }
+
+    }
+
+    // Load dashboard immediately
+
+    loadDashboard();
+
+    // Refresh dashboard every 5 seconds
+
+    setInterval(loadDashboard, 5000);
+
+</script>
+
+</body>
+</html>
